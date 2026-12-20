@@ -11,10 +11,10 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: swiftc --version
@@ -25,7 +25,7 @@ jobs:
           codesign --verify --strict MacGauge.app
           ditto -c -k --keepParent MacGauge.app MacGauge-arm64.zip
           shasum -a 256 MacGauge-arm64.zip > MacGauge-arm64.zip.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MacGauge-arm64
           path: MacGauge-arm64.zip*
@@ -38,7 +38,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: MacGauge-arm64
       - name: Create draft release

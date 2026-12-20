@@ -19,7 +19,7 @@ MacGauge is built with SwiftUI and AppKit. It uses system frameworks, keeps the 
 
 ## Build and run
 
-You need an Apple silicon Mac with macOS 14 or later and a Swift 6 toolchain with the macOS SDK.
+You need an Apple silicon Mac with macOS 14 or later and Xcode 26 or later with the macOS SDK.
 
 ```sh
 git clone https://github.com/davidfowl/MacGauge.git
