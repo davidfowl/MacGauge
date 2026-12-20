@@ -11,13 +11,13 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: swiftc --version
+      - run: xcodebuild -version
       - run: ./test.sh
       - run: ./build.sh
       - name: Verify and package

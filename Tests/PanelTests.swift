@@ -1,7 +1,10 @@
 import SwiftUI
+import Testing
 
-@main struct PanelTests {
-  @MainActor static func main() {
+@testable import MacGauge
+
+struct PanelTests {
+  @MainActor @Test func preferencesAndPanelSizing() {
     _ = NSApplication.shared
     var vm = vm_statistics64()
     vm.internal_page_count = 50 * 65536
@@ -37,12 +40,12 @@ import SwiftUI
     let suite = UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
-    precondition(MenuMetric.load(from: defaults) == [.cpu])
+    #expect(MenuMetric.load(from: defaults) == [.cpu])
     defaults.set(["GPU", "Memory"], forKey: "menuMetrics")
-    precondition(MenuMetric.load(from: defaults) == [.gpu, .memory])
-    precondition(
+    #expect(MenuMetric.load(from: defaults) == [.gpu, .memory])
+    #expect(
       MenuMetric.title([.memory, .cpu], metrics: metrics, wifi: wifi.reading) == " 39% · RAM 66%")
-    precondition(MenuMetric.title([], metrics: metrics, wifi: wifi.reading).isEmpty)
+    #expect(MenuMetric.title([], metrics: metrics, wifi: wifi.reading).isEmpty)
     for compact in [false, true] {
       func size(_ memory: Bool, _ wireless: Bool, _ limit: CGFloat = 900) -> CGSize {
         let view = Panel(
@@ -50,11 +53,11 @@ import SwiftUI
           memoryExpanded: memory, toggleMemory: {}, wifi: wifi,
           wifiExpanded: wireless, toggleWiFi: {})
         let measured = view.preferredSize
-        precondition(measured.width == (compact ? 300 : 352))
-        precondition(measured.height > 250 && measured.height <= limit)
+        #expect(measured.width == (compact ? 300 : 352))
+        #expect(measured.height > 250 && measured.height <= limit)
         return measured
       }
-      if CommandLine.arguments.contains("--screenshots") {
+      if ProcessInfo.processInfo.environment["MACGAUGE_SCREENSHOTS"] == "1" {
         var panel = Panel(
           m: metrics, compact: compact, heightLimit: 900, memoryExpanded: !compact,
           toggleMemory: {}, wifi: wifi, wifiExpanded: false, toggleWiFi: {})
@@ -68,16 +71,18 @@ import SwiftUI
       let normal = size(true, false)
       let full = size(true, true)
       print("compact=\(compact) closed=\(closed) memory=\(normal) both=\(full)")
-      precondition(closed.height < normal.height && normal.height < full.height)
-      precondition(normal.height < 800)
-      precondition(size(true, false, 1100) == normal)
-      precondition(size(true, true, 300).height == 300)
+      #expect(closed.height < normal.height && normal.height < full.height)
+      #expect(normal.height < 800)
+      #expect(size(true, false, 1100) == normal)
+      #expect(size(true, true, 300).height == 300)
     }
   }
 
   // Render the native panel offscreen with repeatable fixtures and no desktop capture.
-  @MainActor static func save(_ panel: Panel, _ name: String, dark: Bool) {
-    let view = NSHostingView(rootView: panel.background(Color(nsColor: .windowBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 16)))
+  @MainActor func save(_ panel: Panel, _ name: String, dark: Bool) {
+    let view = NSHostingView(
+      rootView: panel.background(Color(nsColor: .windowBackgroundColor)).clipShape(
+        RoundedRectangle(cornerRadius: 16)))
     let rect = NSRect(origin: .zero, size: panel.preferredSize)
     let window = NSWindow(
       contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
@@ -88,6 +93,7 @@ import SwiftUI
     let image = view.bitmapImageRepForCachingDisplay(in: rect)!
     view.cacheDisplay(in: rect, to: image)
     try! image.representation(using: .png, properties: [:])!.write(
-      to: URL(fileURLWithPath: "docs/\(name).png"))
+      to: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("docs/\(name).png"))
   }
 }

@@ -19,7 +19,7 @@ MacGauge is built with SwiftUI and AppKit. It uses system frameworks, keeps the 
 
 ## Build and run
 
-You need an Apple silicon Mac with macOS 14 or later and Xcode 26 or later with the macOS SDK.
+You need an Apple silicon Mac with macOS 14 or later and Xcode 27 or later with the macOS SDK.
 
 ```sh
 git clone https://github.com/davidfowl/MacGauge.git
@@ -51,6 +51,8 @@ Memory figures are estimates from virtual memory counters. Cached files and swap
 Some drivers omit GPU statistics, and macOS may restrict Wi-Fi, pressure, or swap readings. Missing values appear as a dash or a status message.
 
 ## Development
+
+Open `MacGauge.xcodeproj` in Xcode 27 and use **⌘R** to run or **⌘U** to test. The JSON project uses synchronized folders for `MacGauge/` and `Tests/`, so adding Swift files needs no script changes.
 
 Run `./test.sh` for memory, Wi-Fi, menu preferences, and native layout checks. The layout checks use a macOS graphical session. Run `./test.sh --screenshots` to refresh the README images. The icon is bundled. Only regenerating it with `./Assets/icon.sh` requires `rsvg-convert` from librsvg.
 
