@@ -68,7 +68,7 @@ struct Preferences: View {
         "Launch at login",
         isOn: Binding(
           get: { status == .enabled || status == .requiresApproval },
-          set: setLogin
+          set: { enabled in setLogin(enabled) }
         ))
       if status == .requiresApproval || failure != nil {
         Text(failure ?? "Allow MacGauge in Login Items to finish setup.")
