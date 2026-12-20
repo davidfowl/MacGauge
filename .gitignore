@@ -1,0 +1,12 @@
+.DS_Store
+.cache/
+.build/
+*.app/
+*.dSYM/
+*.log
+*.zip
+*.xcuserstate
+xcuserdata/
+DerivedData/
+Mockups.*
+mockup.py

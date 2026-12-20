@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+  <linearGradient id="tile" x2=".35" y2="1">
+    <stop stop-color="#294673"/><stop offset=".56" stop-color="#122442"/><stop offset="1" stop-color="#081225"/>
+  </linearGradient>
+  <linearGradient id="dial">
+    <stop stop-color="#6098ff"/><stop offset=".55" stop-color="#58eeef"/><stop offset="1" stop-color="#81ffb9"/>
+  </linearGradient>
+</defs>
+<rect x="100" y="112" width="824" height="824" rx="188" fill="#020818" opacity=".22"/>
+<rect x="100" y="100" width="824" height="824" rx="188" fill="url(#tile)" stroke="#375177" stroke-width="6"/>
+<g fill="none" stroke-linecap="round">
+  <path d="M268 732 A314 314 0 1 1 756 732" stroke="#394966" stroke-width="64"/>
+  <path d="M268 732 A314 314 0 1 1 771 350" stroke="url(#dial)" stroke-width="64"/>
+  <path d="M313 551 H407 L476 390 L554 686 L619 493 L646 551 H714" stroke="#f5ffff" stroke-width="52" stroke-linejoin="round"/>
+</g>
+</svg>

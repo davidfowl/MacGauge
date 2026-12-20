@@ -1,0 +1,99 @@
+import ServiceManagement
+import SwiftUI
+
+enum MenuMetric: String, CaseIterable {
+  case cpu = "CPU"
+  case gpu = "GPU"
+  case memory = "Memory"
+  case storage = "Free space"
+  case download = "Download"
+  case upload = "Upload"
+  case wifi = "Wi-Fi"
+  case battery = "Battery"
+
+  func value(_ m: Metrics, _ signal: WiFiReading) -> String {
+    switch self {
+    case .cpu: return m.cpuText
+    case .gpu: return "GPU " + m.gpuText
+    case .memory:
+      return "RAM " + (m.memoryFraction.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
+    case .storage: return m.diskText
+    case .download: return "↓ " + Metrics.rate(m.down)
+    case .upload: return "↑ " + Metrics.rate(m.up)
+    case .wifi: return signal.rssi.map { "\($0) dBm" } ?? "Wi-Fi " + signal.status
+    case .battery: return m.batteryText
+    }
+  }
+
+  static func load(from defaults: UserDefaults = .standard) -> Set<Self> {
+    guard let values = defaults.stringArray(forKey: "menuMetrics") else { return [.cpu] }
+    return Set(values.compactMap(Self.init(rawValue:)))
+  }
+
+  static func title(_ selected: Set<Self>, metrics: Metrics, wifi: WiFiReading) -> String {
+    let values = allCases.filter(selected.contains).map { $0.value(metrics, wifi) }
+    return values.isEmpty ? "" : " " + values.joined(separator: " · ")
+  }
+}
+
+struct Preferences: View {
+  let selection: Set<MenuMetric>
+  let change: (MenuMetric) -> Void
+  let done: () -> Void
+  @State private var status = SMAppService.mainApp.status
+  @State private var failure: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("Settings").font(.headline)
+        Spacer()
+        Button("Done", action: done).buttonStyle(.borderedProminent)
+      }
+      Divider()
+      Text("Menu bar").fontWeight(.semibold)
+      Text("Choose up to three readings. Clear all for just the icon.")
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      ForEach(MenuMetric.allCases, id: \.self) { metric in
+        Toggle(
+          metric.rawValue,
+          isOn: Binding(
+            get: { selection.contains(metric) },
+            set: { _ in change(metric) }
+          )
+        ).disabled(selection.count >= 3 && !selection.contains(metric))
+      }
+      Divider()
+      Toggle(
+        "Launch at login",
+        isOn: Binding(
+          get: { status == .enabled || status == .requiresApproval },
+          set: setLogin
+        ))
+      if status == .requiresApproval || failure != nil {
+        Text(failure ?? "Allow MacGauge in Login Items to finish setup.")
+          .font(.callout).fixedSize(horizontal: false, vertical: true)
+        Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+      }
+    }.padding(18)
+      .onReceive(
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+      ) { _ in
+        status = SMAppService.mainApp.status
+      }
+  }
+
+  private func setLogin(_ enabled: Bool) {
+    failure = nil
+    do {
+      if enabled {
+        try SMAppService.mainApp.register()
+      } else {
+        try SMAppService.mainApp.unregister()
+      }
+    } catch {
+      failure = error.localizedDescription
+    }
+    status = SMAppService.mainApp.status
+  }
+}
