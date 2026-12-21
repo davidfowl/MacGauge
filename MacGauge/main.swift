@@ -1,6 +1,50 @@
 import SwiftUI
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+  private var ranking: Ranking?
+  private var processTask: Task<Void, Never>?
+  private var processSampler: ProcessSampler?
+  private var lists: ProcessSampler.Lists?
+  private var grouped = !UserDefaults.standard.bool(forKey: "showProcesses")
+
+  func popoverWillClose(_ notification: Notification) {
+    setRanking(nil)
+    panelUpdate?.cancel()
+    panelUpdate = nil
+  }
+
+  private func setRanking(_ metric: Ranking?) {
+    processTask?.cancel()
+    processTask = nil
+    lists = nil
+    ranking = metric
+    processSampler = metric == nil ? nil : ProcessSampler()
+    refreshRanking()
+  }
+
+  private func refreshRanking() {
+    guard let ranking, let processSampler, processTask == nil else { return }
+    let setting = UserDefaults.standard.integer(forKey: "rankingCount")
+    let count = [3, 5, 10].contains(setting) ? setting : 5
+    processTask = Task { [weak self] in
+      var result = await processSampler.rankings(ranking, count: count)
+      if result == nil && !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
+        result = await processSampler.rankings(ranking, count: count)
+      }
+      guard !Task.isCancelled, let self else { return }
+      self.processTask = nil
+      self.lists = result
+      self.schedulePanelUpdate()
+    }
+  }
+
+  private func toggleRanking(_ metric: Ranking) {
+    setRanking(ranking == metric ? nil : metric)
+    updatePanel()
+  }
+
   private let sampler = Sampler()
   private var compact = UserDefaults.standard.bool(forKey: "compact")
   private var sample = Metrics()
@@ -30,6 +74,7 @@ import SwiftUI
     item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     item.button?.target = self
     item.button?.action = #selector(show)
+    popover.delegate = self
     popover.behavior = .transient
     popover.contentViewController = panel
     refresh()
@@ -38,26 +83,44 @@ import SwiftUI
     timer.tolerance = 0.3
     RunLoop.main.add(timer, forMode: .common)
   }
+  private var schedule = RefreshSchedule()
   @objc func refresh() {
+    let display = schedule.advance(seconds: UserDefaults.standard.integer(forKey: "refreshSeconds"))
+    if display { refreshRanking() }
     if !readingWiFi {
       readingWiFi = true
+      let details = popover.isShown && wifiExpanded
       Task {
-        let result = await Task.detached(priority: .utility) { WiFiReading.read() }.value
+        let result = await Task.detached(priority: .utility) { WiFiReading.read(details: details) }
+          .value
         wifi.record(result, at: ProcessInfo.processInfo.systemUptime)
         readingWiFi = false
-        updateTitle()
-        if popover.isShown && !showingSettings { updatePanel() }
+        if display {
+          if selection.contains(.wifi) { updateTitle() }
+          schedulePanelUpdate()
+        }
       }
     }
     sample = sampler.sample()
     if sample.pressure == "Unknown", let observedPressure { sample.pressure = observedPressure }
+    guard display else { return }
     updateTitle()
     item.button?.toolTip =
       "CPU \(sample.cpuText) · GPU \(sample.gpuText) · Memory \(sample.memoryText) · \(sample.diskText)"
-    if popover.isShown && !showingSettings { updatePanel() }
+    schedulePanelUpdate()
   }
+  private func requestWiFiDetails() {
+    Task {
+      let result = await Task.detached(priority: .utility) { WiFiReading.read() }.value
+      guard popover.isShown, wifiExpanded else { return }
+      wifi.updateDetails(result)
+      schedulePanelUpdate()
+    }
+  }
+
   private func updateTitle() {
-    item.button?.title = MenuMetric.title(selection, metrics: sample, wifi: wifi.reading)
+    let title = MenuMetric.title(selection, metrics: sample, wifi: wifi.reading)
+    if item.button?.title != title { item.button?.title = title }
   }
 
   private func changeMetric(_ metric: MenuMetric) {
@@ -77,11 +140,20 @@ import SwiftUI
       heightLimit: min(900, (item.button?.window?.screen?.visibleFrame.height ?? 800) - 40),
       memoryExpanded: memoryExpanded,
       toggleMemory: { [weak self] in
+        if self?.ranking == .memory { self?.setRanking(nil) }
         self?.memoryExpanded.toggle()
         self?.updatePanel()
       }, wifi: wifi, wifiExpanded: wifiExpanded,
       toggleWiFi: { [weak self] in
         self?.wifiExpanded.toggle()
+        if self?.wifiExpanded == true { self?.requestWiFiDetails() }
+        self?.updatePanel()
+      },
+      ranking: ranking, topRows: grouped ? lists?.apps : lists?.processes, grouped: grouped,
+      toggleRanking: { [weak self] in self?.toggleRanking($0) },
+      changeGrouping: { [weak self] grouped in
+        self?.grouped = grouped
+        UserDefaults.standard.set(!grouped, forKey: "showProcesses")
         self?.updatePanel()
       },
       preferences: showingSettings
@@ -95,6 +167,7 @@ import SwiftUI
             self?.updatePanel()
           }) : nil,
       openSettings: { [weak self] in
+        self?.setRanking(nil)
         self?.showingSettings = true
         self?.updatePanel()
       },
@@ -110,16 +183,31 @@ import SwiftUI
           URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
       }, quit: { NSApp.terminate(nil) })
   }
+  private var panelUpdate: Task<Void, Never>?
+
+  // Merge asynchronous results from a tick without waiting indefinitely for a slow service.
+  private func schedulePanelUpdate() {
+    guard popover.isShown, !showingSettings, panelUpdate == nil else { return }
+    panelUpdate = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(50))
+      guard !Task.isCancelled, let self else { return }
+      self.panelUpdate = nil
+      if self.popover.isShown && !self.showingSettings { self.updatePanel() }
+    }
+  }
+
   private func updatePanel() {
     let view = makePanel()
+    let resize = !popover.isShown || view.layout != panel.rootView.layout
     panel.rootView = view
-    popover.contentSize = view.preferredSize
+    if resize { popover.contentSize = view.preferredSize }
   }
   @objc func show() {
     if popover.isShown {
       popover.performClose(nil)
     } else if let button = item.button {
       showingSettings = false
+      if wifiExpanded { requestWiFiDetails() }
       updatePanel()
       NSApp.activate(ignoringOtherApps: true)
       popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

@@ -57,12 +57,35 @@ struct PanelTests {
         #expect(measured.height > 250 && measured.height <= limit)
         return measured
       }
+      var expanded = Panel(
+        m: metrics, compact: compact, heightLimit: 900, memoryExpanded: true,
+        toggleMemory: {}, wifi: wifi, wifiExpanded: false, toggleWiFi: {}, ranking: .memory)
+      expanded.topRows = (1...10).map { i in
+        ProcessUsage.Row(
+          id: String(i), name: "Long process name for truncation", bundlePath: nil, pid: Int32(i),
+          value: 123_456_789)
+      }
+      #expect(expanded.preferredSize.height > size(true, false).height)
+      #expect(expanded.preferredSize.height <= 900)
+      let layout = expanded.layout
+      expanded.topRows?[0].value = 150
+      #expect(layout == expanded.layout)
+      expanded.topRows?.removeLast()
+      #expect(layout != expanded.layout)
       if ProcessInfo.processInfo.environment["MACGAUGE_SCREENSHOTS"] == "1" {
         var panel = Panel(
           m: metrics, compact: compact, heightLimit: 900, memoryExpanded: !compact,
           toggleMemory: {}, wifi: wifi, wifiExpanded: false, toggleWiFi: {})
         save(panel, compact ? "compact" : "trends", dark: !compact)
         if compact {
+          panel.ranking = .cpu
+          panel.topRows = zip(
+            ["swift-frontend", "WindowServer", "sourcekit-lsp", "clang", "git"],
+            [242.5, 48.1, 27.6, 16.0, 8.2]
+          ).map {
+            ProcessUsage.Row(id: $0, name: $0, bundlePath: nil, pid: nil, value: $1)
+          }
+          save(panel, "consumers", dark: false)
           panel.preferences = Preferences(selection: [.cpu, .memory], change: { _ in }, done: {})
           save(panel, "settings", dark: false)
         }
@@ -96,4 +119,15 @@ struct PanelTests {
       to: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("docs/\(name).png"))
   }
+}
+
+@Test func displayRefreshIntervals() {
+  var cadence = RefreshSchedule()
+  #expect((0..<6).filter { _ in cadence.advance(seconds: 6) } == [0, 3])
+  let switched = cadence.advance(seconds: 2)
+  #expect(switched)
+  let fallback = cadence.advance(seconds: 0)
+  #expect(fallback)
+  var slower = RefreshSchedule()
+  #expect((0..<10).filter { _ in slower.advance(seconds: 10) } == [0, 5])
 }

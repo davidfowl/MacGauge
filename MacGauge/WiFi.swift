@@ -24,11 +24,12 @@ struct WiFiReading: Sendable {
     }
   }
 
-  static func read() -> Self {
+  static func read(details: Bool = true) -> Self {
     guard let wifi = CWWiFiClient.shared().interface() else { return Self() }
     guard wifi.powerOn() else { return Self(status: "Off") }
     let signal = wifi.rssiValue()
     guard signal < 0 else { return Self(status: "No reading") }
+    guard details else { return Self(rssi: signal) }
     let noise = wifi.noiseMeasurement()
     let channel = wifi.wlanChannel()
     let rate = wifi.transmitRate()
@@ -49,6 +50,10 @@ struct WiFiHistory {
   private(set) var reading = WiFiReading()
   private(set) var values = [Double]()
   private var lastTime: TimeInterval?
+
+  mutating func updateDetails(_ next: WiFiReading) {
+    reading = next
+  }
 
   mutating func record(_ next: WiFiReading, at time: TimeInterval) {
     reading = next

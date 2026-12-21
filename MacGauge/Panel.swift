@@ -41,11 +41,30 @@ struct Panel: View {
   let wifi: WiFiHistory
   let wifiExpanded: Bool
   let toggleWiFi: () -> Void
+  var ranking: Ranking? = nil
+  var topRows: [ProcessUsage.Row]? = nil
+  var grouped = true
+  var toggleRanking: (Ranking) -> Void = { _ in }
+  var changeGrouping: (Bool) -> Void = { _ in }
   var preferences: Preferences? = nil
   var openSettings: () -> Void = {}
   var toggle: () -> Void = {}
   var monitor: () -> Void = {}
   var quit: () -> Void = {}
+  // Only remeasure when the visible rows or the available screen space change.
+  struct Layout: Equatable {
+    let compact, settings, memory, wifi, connected, disk, ram: Bool
+    let ranking: Ranking?
+    let rows: Int?
+    let limit: CGFloat
+  }
+  var layout: Layout {
+    Layout(
+      compact: compact, settings: preferences != nil, memory: memoryExpanded,
+      wifi: wifiExpanded, connected: wifi.reading.rssi != nil, disk: m.capacity != nil,
+      ram: m.memoryFraction != nil, ranking: ranking, rows: topRows?.count, limit: heightLimit)
+  }
+
   private var width: CGFloat { compact ? 300 : 352 }
   private var fittedContent: some View {
     Group {
@@ -81,12 +100,26 @@ struct Panel: View {
         }.help(compact ? "Show trends" : "Show compact view")
       }.padding(.bottom, 12)
       Divider()
-      row("cpu", "CPU", m.cpuText, "System load", .blue, m.cpuTrend)
+      Button {
+        toggleRanking(.cpu)
+      } label: {
+        HStack {
+          row("cpu", "CPU", m.cpuText, "System load", .blue, m.cpuTrend)
+          Image(systemName: ranking == .cpu ? "chevron.up" : "chevron.down").font(.caption)
+        }.contentShape(Rectangle())
+      }.help(ranking == .cpu ? "Hide CPU consumers" : "Show top CPU consumers")
+      Divider()
+      if ranking == .cpu {
+        consumers(.cpu).padding(.vertical, 10)
+        Divider()
+      }
       row("cube", "GPU", m.gpuText, "Device utilization", .pink, m.gpuTrend)
+      Divider()
       memoryRow
       row(
         "network", "Network", "↓ " + Metrics.rate(m.down), "↑ " + Metrics.rate(m.up), .teal,
         m.netTrend)
+      Divider()
       wifiRow
       HStack {
         icon("internaldrive", .orange)
@@ -126,6 +159,12 @@ struct Panel: View {
       Spacer()
       Text(value).fontWeight(.medium)
     }
+  }
+
+  private func consumers(_ metric: Ranking) -> some View {
+    RankingView(
+      metric: metric, rows: topRows, grouped: grouped,
+      changeGrouping: changeGrouping, monitor: monitor)
   }
 
   private var pressureColor: Color {
@@ -176,6 +215,16 @@ struct Panel: View {
           detailRow("Swap Used", value: MemoryBreakdown.format(m.swap))
             .help("Disk space used for swap")
         }.font(.system(size: 12))
+        Button {
+          toggleRanking(.memory)
+        } label: {
+          HStack {
+            Text("Top memory consumers").fontWeight(.medium)
+            Spacer()
+            Image(systemName: ranking == .memory ? "chevron.up" : "chevron.down").font(.caption)
+          }.contentShape(Rectangle())
+        }
+        if ranking == .memory { consumers(.memory) }
       }
     }.padding(.vertical, 10).overlay(alignment: .bottom) { Divider() }
   }
@@ -261,6 +310,6 @@ struct Panel: View {
           Trend(values: values, color: color)
         }
       }
-    }.padding(.vertical, compact ? 10 : 8).overlay(alignment: .bottom) { Divider() }
+    }.padding(.vertical, compact ? 10 : 8)
   }
 }

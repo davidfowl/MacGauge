@@ -36,10 +36,23 @@ enum MenuMetric: String, CaseIterable {
   }
 }
 
+struct RefreshSchedule {
+  static let intervals = [2, 6, 10]
+  private var ticks = 0
+  mutating func advance(seconds: Int) -> Bool {
+    let interval = Self.intervals.contains(seconds) ? seconds : 2
+    if ticks >= interval / 2 { ticks = 0 }
+    ticks += 1
+    return ticks == 1
+  }
+}
+
 struct Preferences: View {
+  @AppStorage("refreshSeconds") private var refreshSeconds = 2
   let selection: Set<MenuMetric>
   let change: (MenuMetric) -> Void
   let done: () -> Void
+  @AppStorage("rankingCount") private var rankingCount = 5
   @State private var status = SMAppService.mainApp.status
   @State private var failure: String?
 
@@ -63,6 +76,15 @@ struct Preferences: View {
           )
         ).disabled(selection.count >= 3 && !selection.contains(metric))
       }
+      Divider()
+      Picker("Refresh", selection: $refreshSeconds) {
+        ForEach(RefreshSchedule.intervals, id: \.self) { seconds in Text("\(seconds)s").tag(seconds)
+        }
+      }.pickerStyle(.segmented)
+        .help("Menu bar, panel and rankings. Charts still sample every two seconds.")
+      Picker("Top consumers", selection: $rankingCount) {
+        ForEach([3, 5, 10], id: \.self) { count in Text(String(count)).tag(count) }
+      }.pickerStyle(.segmented)
       Divider()
       Toggle(
         "Launch at login",

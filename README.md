@@ -42,9 +42,21 @@ Look for the waveform and CPU percentage in the menu bar. MacGauge has no Dock i
 
 <br clear="right">
 
+## Find a busy app
+
+Click **CPU** to see the top consumers, or expand **Memory → Top memory consumers** to rank by physical footprint. Switch between **Apps** and **Processes** to see the individual PIDs. In Settings, choose the top 3, 5 (default), or 10.
+
+<img src="docs/consumers.png" width="300" alt="CPU expanded with the five busiest apps and a switch to individual processes">
+
+The main CPU gauge covers the whole Mac. In the list, 100% means one fully occupied core, so a multithreaded app can exceed 100%. MacGauge samples processes only while a ranking is open. CPU needs two samples before the first result. By default the lists refresh about every two seconds.
+
+The Apps view combines helpers inside each app bundle and groups standalone tools by executable path when available. Separate services may appear on their own. macOS can restrict access to some processes, so rankings may be incomplete.
+
 ## Reading the numbers
 
-Samples refresh roughly every two seconds. CPU, GPU, memory, and download graphs scale to recent values. Wi-Fi uses a fixed scale. The thermal indicator shows the system's thermal state.
+For lower CPU use, select **Settings → Refresh** and choose 6 or 10 seconds. This slows the menu bar, panel, and process scans. Clear all menu bar readings to avoid redrawing the status text.
+
+Chart samples still refresh roughly every two seconds. CPU, GPU, memory, and download graphs scale to recent values. Wi-Fi uses a fixed scale. The thermal indicator shows the system's thermal state.
 
 Memory figures are estimates from virtual memory counters. Cached files and swap are separate from the used total. Storage shows available space on the data volume, which may differ from Finder's estimate. Network speed sums active `en*` interfaces. Wi-Fi transmit rate is the link rate to the access point.
 
