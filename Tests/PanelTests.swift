@@ -90,6 +90,19 @@ struct PanelTests {
           save(panel, "settings", dark: false)
         }
       }
+      // The popover must grow when Settings shows the Login Items message.
+      var settings = Panel(
+        m: metrics, compact: compact, heightLimit: 900, memoryExpanded: false,
+        toggleMemory: {}, wifi: wifi, wifiExpanded: false, toggleWiFi: {})
+      let quiet = LoginState(status: .notRegistered)
+      settings.preferences = Preferences(
+        selection: [.cpu], change: { _ in }, done: {}, login: quiet)
+      let (quietLayout, quietHeight) = (settings.layout, settings.preferredSize.height)
+      settings.preferences = Preferences(
+        selection: [.cpu], change: { _ in }, done: {},
+        login: LoginState(status: .requiresApproval))
+      #expect(settings.layout != quietLayout)
+      #expect(settings.preferredSize.height > quietHeight)
       let closed = size(false, false)
       let normal = size(true, false)
       let full = size(true, true)
