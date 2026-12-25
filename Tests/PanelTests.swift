@@ -44,8 +44,18 @@ struct PanelTests {
     defaults.set(["GPU", "Memory"], forKey: "menuMetrics")
     #expect(MenuMetric.load(from: defaults) == [.gpu, .memory])
     #expect(
-      MenuMetric.title([.memory, .cpu], metrics: metrics, wifi: wifi.reading) == " 39% · RAM 66%")
+      MenuMetric.title([.memory, .cpu], metrics: metrics, wifi: wifi.reading)
+        == " \u{2007}39% · RAM \u{2007}66%")
     #expect(MenuMetric.title([], metrics: metrics, wifi: wifi.reading).isEmpty)
+    // One, two and three digit readings must take the same width in the menu bar.
+    let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+    let widths = [5.0, 39, 100].map { cpu in
+      var reading = metrics
+      reading.cpu = cpu
+      let title = MenuMetric.title([.cpu], metrics: reading, wifi: wifi.reading)
+      return (title as NSString).size(withAttributes: [.font: font]).width
+    }
+    #expect(widths.max()! - widths.min()! < 0.5)
     for compact in [false, true] {
       func size(_ memory: Bool, _ wireless: Bool, _ limit: CGFloat = 900) -> CGSize {
         let view = Panel(

@@ -11,15 +11,22 @@ enum MenuMetric: String, CaseIterable {
   case wifi = "Wi-Fi"
   case battery = "Battery"
 
+  // The popover is anchored to the status item, so a changing width moves it. Figure spaces are as
+  // wide as a digit in the menu bar's monospaced digit font.
+  private static func pad(_ text: String, to length: Int) -> String {
+    String(repeating: "\u{2007}", count: max(0, length - text.count)) + text
+  }
+
   func value(_ m: Metrics, _ signal: WiFiReading) -> String {
     switch self {
-    case .cpu: return m.cpuText
-    case .gpu: return "GPU " + m.gpuText
+    case .cpu: return Self.pad(m.cpuText, to: 4)
+    case .gpu: return "GPU " + Self.pad(m.gpuText, to: 4)
     case .memory:
-      return "RAM " + (m.memoryFraction.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
+      let text = m.memoryFraction.map { String(format: "%.0f%%", $0 * 100) } ?? "—"
+      return "RAM " + Self.pad(text, to: 4)
     case .storage: return m.diskText
-    case .download: return "↓ " + Metrics.rate(m.down)
-    case .upload: return "↑ " + Metrics.rate(m.up)
+    case .download: return "↓ " + Self.pad(Metrics.rate(m.down), to: 9)
+    case .upload: return "↑ " + Self.pad(Metrics.rate(m.up), to: 9)
     case .wifi: return signal.rssi.map { "\($0) dBm" } ?? "Wi-Fi " + signal.status
     case .battery: return m.batteryText
     }
