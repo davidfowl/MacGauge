@@ -86,6 +86,13 @@ final class Sampler {
     return value.doubleValue
   }
 
+  // These counters are 32-bit, so a reset looks like a rollover unless the jump is implausibly large.
+  // shortcut: a reset from above 2 GiB still passes; read 64-bit NET_RT_IFLIST2 counters if it matters.
+  static func traffic(from old: UInt32, to new: UInt32) -> UInt32 {
+    let delta = new &- old
+    return new < old && delta > 1 << 31 ? 0 : delta
+  }
+
   func sample() -> Metrics {
     let now = ProcessInfo.processInfo.systemUptime
     let elapsed = now - (lastTime ?? now)
@@ -168,8 +175,8 @@ final class Sampler {
         current[name] = (info.ifi_ibytes, info.ifi_obytes)
         if let old = lastNet[name], elapsed > 0 {
           matched = true
-          rx += Double(info.ifi_ibytes &- old.0) / elapsed
-          tx += Double(info.ifi_obytes &- old.1) / elapsed
+          rx += Double(Self.traffic(from: old.0, to: info.ifi_ibytes)) / elapsed
+          tx += Double(Self.traffic(from: old.1, to: info.ifi_obytes)) / elapsed
         }
       }
     }

@@ -55,8 +55,12 @@ struct WiFiHistory {
     reading = next
   }
 
-  mutating func record(_ next: WiFiReading, at time: TimeInterval) {
-    reading = next
+  mutating func record(_ next: WiFiReading, at time: TimeInterval, keepingDetails: Bool = false) {
+    if keepingDetails, next.rssi != nil, reading.rssi != nil {
+      reading.rssi = next.rssi
+    } else {
+      reading = next
+    }
     if let lastTime, time - lastTime > 6 { values.removeAll() }
     lastTime = time
     guard let signal = next.rssi else {
