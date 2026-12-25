@@ -28,3 +28,9 @@ struct MemoryTests {
     #expect(MemoryBreakdown(vm, pageSize: 4096).app == 0)
   }
 }
+
+@Test func networkCounterResetIsNotTraffic() {
+  #expect(Sampler.traffic(from: 100, to: 300) == 200)
+  #expect(Sampler.traffic(from: .max - 99, to: 100) == 200)
+  #expect(Sampler.traffic(from: 10_000_000, to: 0) == 0)
+}

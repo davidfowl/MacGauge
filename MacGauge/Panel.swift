@@ -57,12 +57,14 @@ struct Panel: View {
     let ranking: Ranking?
     let rows: Int?
     let limit: CGFloat
+    let loginMessage: String?
   }
   var layout: Layout {
     Layout(
       compact: compact, settings: preferences != nil, memory: memoryExpanded,
       wifi: wifiExpanded, connected: wifi.reading.rssi != nil, disk: m.capacity != nil,
-      ram: m.memoryFraction != nil, ranking: ranking, rows: topRows?.count, limit: heightLimit)
+      ram: m.memoryFraction != nil, ranking: ranking, rows: topRows?.count, limit: heightLimit,
+      loginMessage: preferences?.login.message)
   }
 
   private var width: CGFloat { compact ? 300 : 352 }

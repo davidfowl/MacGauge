@@ -25,4 +25,14 @@ struct WiFiTests {
     history.record(WiFiReading(), at: 86)
     #expect(history.values.isEmpty && history.reading.quality == "Unavailable")
   }
+
+  @Test func staleSignalReadKeepsDetails() {
+    var history = WiFiHistory()
+    history.record(WiFiReading(rssi: -55, noise: -90, channel: 44), at: 0)
+    history.record(WiFiReading(rssi: -60), at: 2, keepingDetails: true)
+    #expect(history.reading.rssi == -60 && history.reading.channel == 44)
+    #expect(history.values == [-55, -60])
+    history.record(WiFiReading(status: "Off"), at: 4, keepingDetails: true)
+    #expect(history.reading.status == "Off" && history.reading.channel == nil)
+  }
 }

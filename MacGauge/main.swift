@@ -50,6 +50,7 @@ import SwiftUI
   private var sample = Metrics()
   private var selection = MenuMetric.load()
   private var showingSettings = false
+  private var login = LoginState()
   private var wifi = WiFiHistory()
   private var memoryExpanded = true
   private var wifiExpanded = false
@@ -93,7 +94,10 @@ import SwiftUI
       Task {
         let result = await Task.detached(priority: .utility) { WiFiReading.read(details: details) }
           .value
-        wifi.record(result, at: ProcessInfo.processInfo.systemUptime)
+        // A signal-only read that started before the panel expanded must not erase the details.
+        wifi.record(
+          result, at: ProcessInfo.processInfo.systemUptime,
+          keepingDetails: !details && popover.isShown && wifiExpanded)
         readingWiFi = false
         if display {
           if selection.contains(.wifi) { updateTitle() }
@@ -165,10 +169,20 @@ import SwiftUI
           done: { [weak self] in
             self?.showingSettings = false
             self?.updatePanel()
+          },
+          login: login,
+          setLogin: { [weak self] in
+            self?.login.set($0)
+            self?.updatePanel()
+          },
+          refreshLogin: { [weak self] in
+            self?.login.refresh()
+            self?.updatePanel()
           }) : nil,
       openSettings: { [weak self] in
         self?.setRanking(nil)
         self?.showingSettings = true
+        self?.login = LoginState()
         self?.updatePanel()
       },
       toggle: { [weak self] in

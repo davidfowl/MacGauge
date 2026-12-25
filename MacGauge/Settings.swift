@@ -11,15 +11,22 @@ enum MenuMetric: String, CaseIterable {
   case wifi = "Wi-Fi"
   case battery = "Battery"
 
+  // The popover is anchored to the status item, so a changing width moves it. Figure spaces are as
+  // wide as a digit in the menu bar's monospaced digit font.
+  private static func pad(_ text: String, to length: Int) -> String {
+    String(repeating: "\u{2007}", count: max(0, length - text.count)) + text
+  }
+
   func value(_ m: Metrics, _ signal: WiFiReading) -> String {
     switch self {
-    case .cpu: return m.cpuText
-    case .gpu: return "GPU " + m.gpuText
+    case .cpu: return Self.pad(m.cpuText, to: 4)
+    case .gpu: return "GPU " + Self.pad(m.gpuText, to: 4)
     case .memory:
-      return "RAM " + (m.memoryFraction.map { String(format: "%.0f%%", $0 * 100) } ?? "—")
+      let text = m.memoryFraction.map { String(format: "%.0f%%", $0 * 100) } ?? "—"
+      return "RAM " + Self.pad(text, to: 4)
     case .storage: return m.diskText
-    case .download: return "↓ " + Metrics.rate(m.down)
-    case .upload: return "↑ " + Metrics.rate(m.up)
+    case .download: return "↓ " + Self.pad(Metrics.rate(m.down), to: 9)
+    case .upload: return "↑ " + Self.pad(Metrics.rate(m.up), to: 9)
     case .wifi: return signal.rssi.map { "\($0) dBm" } ?? "Wi-Fi " + signal.status
     case .battery: return m.batteryText
     }
@@ -47,14 +54,42 @@ struct RefreshSchedule {
   }
 }
 
+// Owned outside the view so the popover can be measured with the message showing.
+struct LoginState {
+  var status = SMAppService.mainApp.status
+  var failure: String?
+
+  var message: String? {
+    failure
+      ?? (status == .requiresApproval ? "Allow MacGauge in Login Items to finish setup." : nil)
+  }
+
+  mutating func refresh() { status = SMAppService.mainApp.status }
+
+  mutating func set(_ enabled: Bool) {
+    failure = nil
+    do {
+      if enabled {
+        try SMAppService.mainApp.register()
+      } else {
+        try SMAppService.mainApp.unregister()
+      }
+    } catch {
+      failure = error.localizedDescription
+    }
+    refresh()
+  }
+}
+
 struct Preferences: View {
   @AppStorage("refreshSeconds") private var refreshSeconds = 2
   let selection: Set<MenuMetric>
   let change: (MenuMetric) -> Void
   let done: () -> Void
   @AppStorage("rankingCount") private var rankingCount = 5
-  @State private var status = SMAppService.mainApp.status
-  @State private var failure: String?
+  var login = LoginState()
+  var setLogin: (Bool) -> Void = { _ in }
+  var refreshLogin: () -> Void = {}
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -89,11 +124,11 @@ struct Preferences: View {
       Toggle(
         "Launch at login",
         isOn: Binding(
-          get: { status == .enabled || status == .requiresApproval },
+          get: { login.status == .enabled || login.status == .requiresApproval },
           set: { enabled in setLogin(enabled) }
         ))
-      if status == .requiresApproval || failure != nil {
-        Text(failure ?? "Allow MacGauge in Login Items to finish setup.")
+      if let message = login.message {
+        Text(message)
           .font(.callout).fixedSize(horizontal: false, vertical: true)
         Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
       }
@@ -101,21 +136,7 @@ struct Preferences: View {
       .onReceive(
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
       ) { _ in
-        status = SMAppService.mainApp.status
+        refreshLogin()
       }
-  }
-
-  private func setLogin(_ enabled: Bool) {
-    failure = nil
-    do {
-      if enabled {
-        try SMAppService.mainApp.register()
-      } else {
-        try SMAppService.mainApp.unregister()
-      }
-    } catch {
-      failure = error.localizedDescription
-    }
-    status = SMAppService.mainApp.status
   }
 }

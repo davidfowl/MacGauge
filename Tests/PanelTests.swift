@@ -44,8 +44,18 @@ struct PanelTests {
     defaults.set(["GPU", "Memory"], forKey: "menuMetrics")
     #expect(MenuMetric.load(from: defaults) == [.gpu, .memory])
     #expect(
-      MenuMetric.title([.memory, .cpu], metrics: metrics, wifi: wifi.reading) == " 39% · RAM 66%")
+      MenuMetric.title([.memory, .cpu], metrics: metrics, wifi: wifi.reading)
+        == " \u{2007}39% · RAM \u{2007}66%")
     #expect(MenuMetric.title([], metrics: metrics, wifi: wifi.reading).isEmpty)
+    // One, two and three digit readings must take the same width in the menu bar.
+    let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+    let widths = [5.0, 39, 100].map { cpu in
+      var reading = metrics
+      reading.cpu = cpu
+      let title = MenuMetric.title([.cpu], metrics: reading, wifi: wifi.reading)
+      return (title as NSString).size(withAttributes: [.font: font]).width
+    }
+    #expect(widths.max()! - widths.min()! < 0.5)
     for compact in [false, true] {
       func size(_ memory: Bool, _ wireless: Bool, _ limit: CGFloat = 900) -> CGSize {
         let view = Panel(
@@ -90,6 +100,19 @@ struct PanelTests {
           save(panel, "settings", dark: false)
         }
       }
+      // The popover must grow when Settings shows the Login Items message.
+      var settings = Panel(
+        m: metrics, compact: compact, heightLimit: 900, memoryExpanded: false,
+        toggleMemory: {}, wifi: wifi, wifiExpanded: false, toggleWiFi: {})
+      let quiet = LoginState(status: .notRegistered)
+      settings.preferences = Preferences(
+        selection: [.cpu], change: { _ in }, done: {}, login: quiet)
+      let (quietLayout, quietHeight) = (settings.layout, settings.preferredSize.height)
+      settings.preferences = Preferences(
+        selection: [.cpu], change: { _ in }, done: {},
+        login: LoginState(status: .requiresApproval))
+      #expect(settings.layout != quietLayout)
+      #expect(settings.preferredSize.height > quietHeight)
       let closed = size(false, false)
       let normal = size(true, false)
       let full = size(true, true)
